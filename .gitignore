@@ -1,0 +1,47 @@
+# 비밀 정보 - 절대 커밋 금지
+.streamlit/secrets.toml
+
+# 가상환경
+venv/
+.venv/
+
+# 분석 결과물 (용량 크고 매번 바뀌는 파일들)
+runs/
+data/
+analysis_output/
+frames/
+finetune_dataset/
+labels_raw/
+
+# 로그/임시 파일
+*.log
+detect_log*.txt
+reset_only*.txt
+
+# 파이썬 캐시
+__pycache__/
+*.pyc
+*.pyo
+
+# 모델 가중치 (용량 크고, requirements.txt로 재현 가능하거나 별도 관리)
+*.pt
+
+# 예전 개발 산출물 (개발일지, 사진설명 등 개인 기록물 - 필요시 이 줄 제거)
+*.docx
+
+# OS/에디터 관련
+.DS_Store
+Thumbs.db
+.vscode/
+
+
+# 안 쓰는 예전 파일들
+src/_archive/
+src/detector_comment.py
+src/pick_roi.py
+
+# 문서/스크립트에서 언급되지 않는 부가 데이터 파일
+ground_truth.csv
+ground_truth_template.csv
+videos.csv
+videos.csv.xlsx
