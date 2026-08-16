@@ -31,6 +31,18 @@ streamlit run src/main.py
 ```
 
 ---
+## 📸 실행 화면
+
+| 로그인 | 영상 업로드 | 분석 진행 중 |
+|---|---|---|
+| ![로그인](./screenshots/login.png) | ![업로드](./screenshots/analyze.png) | ![분석중](./screenshots/analyze1.png) |
+
+| 홈 (분석 현황) | 감지 로그 | ROI 관리 |
+|---|---|---|
+| ![홈](./screenshots/home1.png) | ![로그](./screenshots/log1.png) | ![ROI](./screenshots/draw_roi.png) |
+
+---
+
 
 ## 🗂️ 프로젝트 구조
 
