@@ -1,0 +1,47 @@
+<svg viewBox="0 0 900 440" xmlns="http://www.w3.org/2000/svg" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif">
+  <rect width="900" height="440" fill="#F8FAFC"/>
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0,10 3.5,0 7" fill="#64748B"/>
+    </marker>
+    <marker id="arrl" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto-start-reverse">
+      <polygon points="0 0,10 3.5,0 7" fill="#64748B"/>
+    </marker>
+  </defs>
+  <rect x="300" y="30" width="300" height="65" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.5" rx="6"/>
+  <text x="450" y="59" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">Streamlit 멀티페이지</text>
+  <text x="450" y="76" text-anchor="middle" font-size="11" fill="#475569">main.py  — 진입점 · 로그인 게이트</text>
+  <rect x="680" y="30" width="180" height="65" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5" rx="6"/>
+  <text x="770" y="59" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">auth.py</text>
+  <text x="770" y="76" text-anchor="middle" font-size="11" fill="#475569">SHA-256 해시 인증</text>
+  <line x1="600" y1="62" x2="680" y2="62" stroke="#64748B" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="20" y="165" width="150" height="90" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5" rx="6"/>
+  <text x="95" y="207" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">login.py</text>
+  <text x="95" y="224" text-anchor="middle" font-size="11" fill="#475569">로그인 페이지</text>
+  <line x1="450" y1="95" x2="95" y2="165" stroke="#64748B" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="190" y="165" width="150" height="90" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5" rx="6"/>
+  <text x="265" y="198" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">dashboard.py</text>
+  <text x="265" y="215" text-anchor="middle" font-size="11" fill="#475569">전체 현황</text>
+  <text x="265" y="232" text-anchor="middle" font-size="11" fill="#475569">요약 대시보드</text>
+  <line x1="450" y1="95" x2="265" y2="165" stroke="#64748B" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="360" y="165" width="150" height="90" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5" rx="6"/>
+  <text x="435" y="198" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">analyze.py</text>
+  <text x="435" y="215" text-anchor="middle" font-size="11" fill="#475569">영상 업로드</text>
+  <text x="435" y="232" text-anchor="middle" font-size="11" fill="#475569">분석 실행</text>
+  <line x1="450" y1="95" x2="435" y2="165" stroke="#64748B" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="530" y="165" width="150" height="90" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5" rx="6"/>
+  <text x="605" y="198" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">logs.py</text>
+  <text x="605" y="215" text-anchor="middle" font-size="11" fill="#475569">감지 로그</text>
+  <text x="605" y="232" text-anchor="middle" font-size="11" fill="#475569">필터·정렬·재생</text>
+  <line x1="450" y1="95" x2="605" y2="165" stroke="#64748B" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="700" y="165" width="150" height="90" fill="#F1F5F9" stroke="#64748B" stroke-width="1.5" rx="6"/>
+  <text x="775" y="198" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">roi_manage.py</text>
+  <text x="775" y="215" text-anchor="middle" font-size="11" fill="#475569">ROI 등록</text>
+  <text x="775" y="232" text-anchor="middle" font-size="11" fill="#475569">관리</text>
+  <line x1="450" y1="95" x2="775" y2="165" stroke="#64748B" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="340" y="320" width="220" height="90" fill="#EDE9FE" stroke="#7C3AED" stroke-width="1.5" rx="6"/>
+  <text x="450" y="353" text-anchor="middle" font-size="13" font-weight="600" fill="#1E293B">detector.py</text>
+  <text x="450" y="370" text-anchor="middle" font-size="11" fill="#475569">YOLOv8m 검출 · DeepSORT 추적</text>
+  <text x="450" y="387" text-anchor="middle" font-size="11" fill="#475569">정지 판단 · 이벤트 병합</text>
+  <line x1="445" y1="255" x2="450" y2="320" stroke="#64748B" stroke-width="1.5" marker-end="url(#arr)"/>
+</svg>
