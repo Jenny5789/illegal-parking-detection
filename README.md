@@ -30,15 +30,14 @@ YOLOv8m·DeepSORT·Streamlit으로 구현한 **영상 분석 웹 앱**
 **서비스 구조**
 
 <p align="center">
-  <img src="docs/readme/architecture.svg" alt="불법주정차 탐지 서비스 구조" width="100%">
+  <img src="docs/readme/architecture.png" alt="불법주정차 탐지 서비스 구조" width="85%">
 </p>
 
 **탐지 흐름**
 
-```mermaid
-flowchart LR
-    A[영상 업로드] --> B[ROI 적용] --> C[YOLOv8m 검출] --> D[DeepSORT 추적] --> E[이동비율 계산] --> F[정지 판정] --> G[이벤트 병합]
-```
+<p align="center">
+  <img src="docs/readme/flow.png" alt="탐지 흐름" width="90%">
+</p>
 
 ---
 
