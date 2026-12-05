@@ -10,9 +10,9 @@
     - <video>_events.csv: step3_stop_detection.py가 자동 생성한 "시스템이 플래그한 시점"
     - 정답 구간의 길이(end_sec - start_sec)가 --still-seconds 이상이면
       "이 구간은 불법주정차로 플래그되어야 정답" 으로 간주
-    - 시스템이 그 구간 안(약간의 tolerance 포함)에서 플래그를 냈으면 TP
+    - 시스템이 그 구간 안(약간의 tolerance 포함)에서 플래그를 냈으면 TP (정답 1건당 감지 1건만 인정)
     - 플래그되어야 하는데 안 낸 경우 FN
-    - 정답 구간과 매칭 안 되는 플래그(엉뚱한 시점/너무 짧은 정차에 플래그)는 FP
+    - 정답 구간과 매칭 안 되는 플래그(엉뚱한 시점/너무 짧은 정차/같은 구간의 중복 플래그)는 FP
 """
 
 import argparse
@@ -57,16 +57,18 @@ def evaluate(gt_intervals, predictions, still_seconds: float, tolerance: float):
     fn = 0
     fn_details = []
 
-    for gt in qualifying:
+    # 정답 1건과 감지 1건만 짝지음(중복 감지는 FP). 먼저 끝나는 구간부터 가장 이른 감지를 배정하면
+    # 겹치는 구간이 있어도 TP가 최대가 됨
+    for gt in sorted(qualifying, key=lambda g: g["end_sec"]):
         window_start = gt["start_sec"] + still_seconds - tolerance
         window_end = gt["end_sec"] + tolerance
-        found = False
-        for i, pred in enumerate(predictions):
-            if window_start <= pred["seconds"] <= window_end:
-                found = True
-                pred_matched[i] = True
-        if found:
+        candidates = [
+            i for i, pred in enumerate(predictions)
+            if not pred_matched[i] and window_start <= pred["seconds"] <= window_end
+        ]
+        if candidates:
             tp += 1
+            pred_matched[min(candidates, key=lambda i: predictions[i]["seconds"])] = True
         else:
             fn += 1
             fn_details.append(gt)

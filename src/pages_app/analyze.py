@@ -12,7 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from auth import logout_button
-from detector import BASE_DIR, load_roi_polygons, run_stop_detection
+from detector import BASE_DIR, load_roi_polygons, resolve_capture_path, run_stop_detection
 
 RESULT_BOX_HEIGHT = 560
 
@@ -239,9 +239,9 @@ if run_button and uploaded is not None:
                 for col, row in zip(card_cols, row_chunk):
                     with col:
                         with st.container(border=True):
-                            capture_path = row.get("capture_path", "")
-                            if isinstance(capture_path, str) and capture_path and Path(capture_path).exists():
-                                st.image(capture_path, width='stretch')
+                            capture_path = resolve_capture_path(row.get("capture_path"))
+                            if capture_path and capture_path.exists():
+                                st.image(str(capture_path), width='stretch')
                             else:
                                 st.write("(캡처 이미지 없음)")
                             st.markdown(f"**ID {row['track_id']}**")

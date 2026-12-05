@@ -11,7 +11,8 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from auth import logout_button
-from detector import BASE_DIR
+from detector import BASE_DIR, resolve_capture_path
+from log_sort import SORT_OPTIONS, sort_events
 
 st.markdown("""<style>
 [data-testid="stAppViewContainer"] .block-container {
@@ -88,14 +89,11 @@ with st.container(border=True):
         with label_col2:
             st.write("정렬")
         with input_col2:
-            sort_option = st.selectbox("정렬", ["최근순", "오래된순"], label_visibility="collapsed")
+            sort_option = st.selectbox("정렬", list(SORT_OPTIONS), label_visibility="collapsed")
 
 filtered = all_events if selected_video == "전체" else all_events[all_events["video"] == selected_video]
 
-if sort_option == "최근순":
-    filtered = filtered.sort_values("seconds", ascending=False)
-else:
-    filtered = filtered.sort_values("still_duration_sec", ascending=False)
+filtered = sort_events(filtered, sort_option)
 
 st.divider()
 
@@ -135,14 +133,9 @@ else:
                 with st.container(border=True):
                     inner_cols = st.columns([1, 2])
                     with inner_cols[0]:
-                        capture_path = row.get("capture_path", "")
-                        if isinstance(capture_path, str) and capture_path:
-                            candidate = Path(capture_path)
-                            full_path = candidate if candidate.is_absolute() else BASE_DIR / candidate
-                            if full_path.exists():
-                                st.image(str(full_path), width='stretch')
-                            else:
-                                st.write("(캡처 없음)")
+                        full_path = resolve_capture_path(row.get("capture_path"))
+                        if full_path and full_path.exists():
+                            st.image(str(full_path), width='stretch')
                         else:
                             st.write("(캡처 없음)")
                     with inner_cols[1]:

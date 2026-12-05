@@ -68,6 +68,26 @@ def format_timestamp(seconds: float) -> str:
     return f"{m:02d}:{s:02d}"
 
 
+def resolve_capture_path(value):
+    """이벤트 CSV의 capture_path(프로젝트 루트 기준 상대경로)를 실제 경로로 변환. 값이 없으면 None."""
+    if not isinstance(value, str) or not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else BASE_DIR / path
+
+
+def rebase_anchor(state, box):
+    """정지 판단 기준(중심점·크기)을 현재 박스로 다시 잡음. 누적 정지 시간은 건드리지 않음."""
+    l, t, r, b = box
+    centroid = ((l + r) / 2, b)
+    state["anchor_centroid"] = centroid
+    state["anchor_box_diagonal"] = math.hypot(r - l, b - t)
+    state["stable_area"] = (r - l) * (b - t)
+    state["moved_frames"] = 0
+    state["position_history"].clear()
+    state["position_history"].append(centroid)
+
+
 def merge_nearby_events(events, fps, distance_threshold_px, gap_seconds_threshold=5.0):
     """
     같은 차량이 리셋 등으로 여러 건으로 쪼개져 기록된 경우, 위치/시간 간격이 가까우면 하나로 병합.
@@ -80,6 +100,8 @@ def merge_nearby_events(events, fps, distance_threshold_px, gap_seconds_threshol
     for ev in events_sorted:
         target = None
         for kept in merged:
+            if kept.get("departed"):
+                continue  # 자리를 벗어난 것이 확인된 이벤트에는 이후 차량을 합치지 않음
             gap = max(0, ev["frame"] - kept["end_frame"])
             if gap > gap_frames_threshold:
                 continue
@@ -98,10 +120,13 @@ def merge_nearby_events(events, fps, distance_threshold_px, gap_seconds_threshol
                 target["timestamp"] = ev["timestamp"]
                 target["seconds"] = ev["seconds"]
                 target["position"] = ev["position"]
+            target["departed"] = ev.get("departed", False)
+            target["start_frame"] = min(target["start_frame"], ev["start_frame"])
             if ev.get("best_area", 0) > target.get("best_area", 0):
                 target["best_area"] = ev["best_area"]
                 target["capture_path"] = ev["capture_path"]
-            target["still_duration_sec"] = round((target["end_frame"] - target["frame"]) / fps, 1)
+            # frame은 판정(flag) 시점이므로, 정지 시간은 정지가 시작된 start_frame부터 계산
+            target["still_duration_sec"] = round((target["end_frame"] - target["start_frame"]) / fps, 1)
 
     return merged
 
@@ -188,14 +213,16 @@ def run_stop_detection(
     track_state = {}
     flagged_events = []
 
-    def finalize_flagged_event(track_id, state, end_frame_idx):
+    def finalize_flagged_event(track_id, state, end_frame_idx, departed=False):
         """정지 이벤트 확정 시 최종 정차시간 계산 후 기록."""
         event_time = format_timestamp(state["flag_frame_idx"] / fps)
         final_duration = round(state["still_frames"] / fps, 1)
         flagged_events.append({
             "track_id": track_id,
             "frame": state["flag_frame_idx"],
+            "start_frame": state["flag_frame_idx"] - state["flag_still_frames"],
             "end_frame": end_frame_idx,
+            "departed": departed,
             "position": state["anchor_centroid"],
             "timestamp": event_time,
             "seconds": round(state["flag_frame_idx"] / fps, 1),
@@ -239,6 +266,20 @@ def run_stop_detection(
             overlap = roi_overlap_ratio((l, t, r, b), roi_polygons)
 
             if overlap < roi_overlap_threshold:
+                state = track_state.get(track_id)
+                if state is not None:
+                    state["last_seen_frame"] = frame_idx
+                    # 가림으로 박스가 일그러진 경우가 아니라 실제로 ROI를 벗어난 상태가 지속되면 이벤트 종료
+                    if (r - l) * (b - t) >= 0.6 * state["stable_area"]:
+                        state["outside_frames"] += 1
+                        if state["outside_frames"] >= movement_tolerance_frames:
+                            if state["flagged"]:
+                                anchor_cx, anchor_cy = state["anchor_centroid"]
+                                departed = math.hypot((l + r) / 2 - anchor_cx, b - anchor_cy) > reid_max_distance
+                                finalize_flagged_event(
+                                    track_id, state, frame_idx - state["outside_frames"] + 1, departed=departed,
+                                )
+                            del track_state[track_id]
                 cv2.rectangle(frame, (int(l), int(t)), (int(r), int(b)), (180, 180, 180), max(1, box_thickness - 2))
                 cv2.putText(frame, f"ID {track_id}", (int(l), int(t) - int(10 * font_scale)),
                             cv2.FONT_HERSHEY_SIMPLEX, font_scale * 0.7, (180, 180, 180), max(1, font_thickness - 1))
@@ -277,6 +318,10 @@ def run_stop_detection(
                     inherited["stable_area"] = (r - l) * (b - t)
                     inherited["moved_frames"] = 0
                     inherited["last_seen_frame"] = frame_idx
+                    inherited["last_judged_frame"] = frame_idx
+                    inherited["occluded_since"] = None
+                    inherited["rebased"] = False
+                    inherited["outside_frames"] = 0
                     inherited["position_history"] = deque([(cx, cy)], maxlen=SMOOTH_WINDOW_FRAMES)
                     track_state[track_id] = inherited
                     print(f"[INFO] ID {track_id} <- ID {adopted_from} 상태 계승 "
@@ -291,20 +336,58 @@ def run_stop_detection(
                         "moved_frames": 0,
                         "flagged": False,
                         "flag_frame_idx": None,
+                        "flag_still_frames": 0,
                         "last_seen_frame": frame_idx,
+                        "last_judged_frame": frame_idx,
+                        "occluded_since": None,
+                        "rebased": False,
+                        "full_area": 0.0,
+                        "outside_frames": 0,
                         "best_area": 0.0,
                         "best_capture_path": "",
                         "position_history": deque([(cx, cy)], maxlen=SMOOTH_WINDOW_FRAMES),
                     }
             else:
                 state = track_state[track_id]
-                skipped_frames = max(0, frame_idx - state["last_seen_frame"] - 1)
                 state["last_seen_frame"] = frame_idx
+                state["outside_frames"] = 0
 
                 # 부분 가림 감지: 박스 면적이 급감하면 사람/다른 차량에 가려진 것으로 보고 이번 프레임 판정 제외
                 current_area = (r - l) * (b - t)
+                current_diagonal = math.hypot(r - l, b - t)
+                rebase_needed = False
                 if current_area < 0.6 * state["stable_area"]:
-                    continue
+                    if state["occluded_since"] is None:
+                        state["occluded_since"] = frame_idx
+                    if frame_idx - state["occluded_since"] < reid_grace_frames:
+                        continue
+                    # 작아진 상태가 유예시간 넘게 지속되면 새 크기를 기준으로 판정 재개
+                    if not state["rebased"]:
+                        state["full_area"] = state["stable_area"]
+                        state["rebased"] = True
+                    rebase_needed = True
+                elif state["rebased"]:
+                    # 오래 가려졌던 차가 원래 크기로 돌아오는 중이면 크기 변화를 이동으로 보지 않음
+                    if current_area >= 0.8 * state["full_area"]:
+                        state["rebased"] = False
+                        rebase_needed = True
+                    elif current_diagonal > 1.3 * state["anchor_box_diagonal"]:
+                        rebase_needed = True
+                state["occluded_since"] = None
+
+                # 가림으로 판정에서 빠졌던 프레임도, 여전히 정지 상태면 정지 시간에 포함
+                skipped_frames = max(0, frame_idx - state["last_judged_frame"] - 1)
+                state["last_judged_frame"] = frame_idx
+
+                if rebase_needed:
+                    anchor_cx, anchor_cy = state["anchor_centroid"]
+                    if math.hypot(cx - anchor_cx, cy - anchor_cy) > reid_max_distance:
+                        if state["flagged"]:
+                            finalize_flagged_event(track_id, state, frame_idx)
+                        state["still_frames"] = 0
+                        state["flagged"] = False
+                        skipped_frames = 0
+                    rebase_anchor(state, (l, t, r, b))
                 state["stable_area"] = current_area
 
                 # 좌표 노이즈 제거용 중간값 스무딩
@@ -319,7 +402,6 @@ def run_stop_detection(
                 distance = math.hypot(smoothed_cx - anchor_cx, smoothed_cy - anchor_cy)
 
                 # 정면으로 다가오거나 멀어지는 차량은 위치는 그대로고 크기만 변함 -> 크기 변화도 이동 판정에 반영
-                current_diagonal = math.hypot(r - l, b - t)
                 size_ratio = current_diagonal / state["anchor_box_diagonal"]
                 size_changed_significantly = abs(size_ratio - 1.0) > 0.3
 
@@ -375,6 +457,7 @@ def run_stop_detection(
             if is_illegal and not track_state[track_id]["flagged"]:
                 track_state[track_id]["flagged"] = True
                 track_state[track_id]["flag_frame_idx"] = frame_idx
+                track_state[track_id]["flag_still_frames"] = still_frames
                 print(f"[불법 주정차 감지 시작] {format_timestamp(frame_idx / fps)} - 차량 ID {track_id}")
 
             if is_illegal:
@@ -406,7 +489,8 @@ def run_stop_detection(
 
     for track_id, state in track_state.items():
         if state["flagged"]:
-            finalize_flagged_event(track_id, state, frame_idx)
+            # 도중에 사라진 차량은 영상 끝이 아니라 마지막으로 보인 시점에 이벤트 종료
+            finalize_flagged_event(track_id, state, state["last_seen_frame"] + 1)
 
     if progress_callback is not None:
         progress_callback(frame_idx, total_frames, last_valid_frame)
